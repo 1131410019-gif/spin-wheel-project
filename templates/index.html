@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Lucky Draw System</title>
+    
     <style>
-        /* --- CSS Section: Styling the Layout --- */
         body {
             background-color: #121212;
             color: #ffffff;
@@ -13,6 +13,7 @@
             display: flex;
             justify-content: center;
             padding: 20px;
+            margin: 0;
         }
 
         .container {
@@ -24,41 +25,43 @@
             box-shadow: 0 10px 30px rgba(0,0,0,0.5);
         }
 
-        h2 { border-bottom: 2px solid #333; padding-bottom: 10px; color: #00ffcc; }
+        h2 { border-bottom: 2px solid #333; padding-bottom: 10px; color: #00ffcc; margin-top: 0; }
 
         .section { margin-bottom: 30px; }
 
-        /* List Styling */
+        /* Scrollable List */
         #entrantList {
-            height: 250px;
+            height: 200px;
             overflow-y: auto;
             background: #252525;
             padding: 10px;
             border-radius: 8px;
             list-style: none;
+            border: 1px solid #333;
         }
 
         #entrantList li {
             padding: 8px;
             border-bottom: 1px solid #333;
             font-size: 0.9rem;
+            color: #ccc;
         }
 
-        /* Button Styling */
+        /* Buttons */
         button {
             background: #00ffcc;
             color: #000;
             border: none;
-            padding: 12px 20px;
-            border-radius: 5px;
+            padding: 15px 20px;
+            border-radius: 8px;
             font-weight: bold;
             cursor: pointer;
             width: 100%;
-            font-size: 1rem;
+            font-size: 1.1rem;
             transition: 0.3s;
         }
 
-        button:hover { background: #00ccaa; transform: translateY(-2px); }
+        button:hover { background: #00ccaa; transform: scale(1.02); }
 
         .winner-box {
             margin-top: 15px;
@@ -67,11 +70,43 @@
             border: 2px dashed #00ffcc;
             text-align: center;
             border-radius: 10px;
+            min-height: 80px;
         }
 
-        #winnerName { color: #ffcc00; font-size: 1.5rem; display: block; margin-top: 10px; }
+        #winnerName { color: #ffcc00; font-size: 1.4rem; font-weight: bold; display: block; margin-top: 10px; }
 
-        .publish-btn { background: #ff4757; color: white; margin-top: 10px; }
+        .publish-btn { background: #444; color: white; margin-top: 15px; font-size: 0.9rem; }
+
+        /* --- CENTER POP-UP (MODAL) --- */
+        .modal-overlay {
+            display: none; 
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.9);
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: #252525;
+            padding: 50px;
+            border-radius: 25px;
+            border: 4px solid #00ffcc;
+            text-align: center;
+            box-shadow: 0 0 60px rgba(0, 255, 204, 0.4);
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .modal-content h1 { color: #ffcc00; font-size: 3rem; margin: 20px 0; }
+        .modal-content p { color: #00ffcc; font-size: 1.5rem; }
+
+        @keyframes popIn {
+            from { transform: scale(0); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .close-btn { background: #ff4757; color: white; width: auto; padding: 10px 40px; margin-top: 20px; }
     </style>
 </head>
 <body>
@@ -79,17 +114,17 @@
 <div class="container">
     <div class="section">
         <h2>增加抽獎者列表</h2>
-        <p>目前名單人數: <span id="count">0</span></p>
-        <ul id="entrantList">
-            </ul>
+        <p>目前名單人數: <span id="count" style="color: #00ffcc;">0</span></p>
+        <ul id="entrantList"></ul>
     </div>
 
     <div class="section">
         <h2>顯示獎品與得獎者</h2>
         <div class="winner-box">
-            <span>🏆 當前獎項：隨機大獎</span>
-            <strong id="winnerName">等待抽獎...</strong>
+            <span style="color: #aaa;">🏆 當前獎項：隨機大獎</span>
+            <strong id="winnerName">準備就緒...</strong>
         </div>
+        <br>
         <button onclick="drawWinner()">開始抽獎 (Start Draw)</button>
     </div>
 
@@ -99,11 +134,16 @@
     </div>
 </div>
 
-<script>
-    /* --- JavaScript Section: The Logic --- */
+<div id="winnerModal" class="modal-overlay">
+    <div class="modal-content">
+        <p>🎉 恭喜得獎者！ 🎉</p>
+        <h1 id="modalWinnerName">姓名</h1>
+        <button class="close-btn" onclick="closeModal()">關閉 (Close)</button>
+    </div>
+</div>
 
-    // This is the list of names from your images. 
-    // You can add or change these anytime!
+<script>
+    // List of students from your images
     const studentData = [
         "1131410015 亞莉珊", "1131410016 簡艾波", "1131410017 卡莉兒", "1131410019 艾而潔",
         "1131410020 艾米莉", "1131410021 易芙琳", "1131410022 吉思爾", "1131410023 艾芮希",
@@ -118,45 +158,37 @@
         "1131410057 王瑛芮"
     ];
 
-    // Load names into the list automatically
     const listElement = document.getElementById('entrantList');
     const countElement = document.getElementById('count');
     
-    function initList() {
-        listElement.innerHTML = studentData.map(name => `<li>${name}</li>`).join('');
+    function init() {
+        listElement.innerHTML = studentData.map(s => `<li>${s}</li>`).join('');
         countElement.innerText = studentData.length;
     }
 
-    // Function to pick a winner
     function drawWinner() {
         const winnerDisplay = document.getElementById('winnerName');
+        const modal = document.getElementById('winnerModal');
+        const modalName = document.getElementById('modalWinnerName');
         
-        // Add a "shuffling" effect
-        let counter = 0;
-        const interval = setInterval(() => {
-            const tempWinner = studentData[Math.floor(Math.random() * studentData.length)];
-            winnerDisplay.innerText = tempWinner;
-            counter++;
-            if (counter > 10) {
-                clearInterval(interval);
-                const finalWinner = studentData[Math.floor(Math.random() * studentData.length)];
-                winnerDisplay.innerText = "🎉 " + finalWinner;
+        let count = 0;
+        const shuffle = setInterval(() => {
+            winnerDisplay.innerText = studentData[Math.floor(Math.random() * studentData.length)];
+            count++;
+            if (count > 20) {
+                clearInterval(shuffle);
+                const winner = studentData[Math.floor(Math.random() * studentData.length)];
+                winnerDisplay.innerText = "✨ " + winner + " ✨";
+                modalName.innerText = winner;
+                modal.style.display = 'flex';
             }
         }, 50);
     }
 
-    // Function to publish
-    function publish() {
-        const winner = document.getElementById('winnerName').innerText;
-        if (winner.includes("等待")) {
-            alert("請先抽獎再發佈！");
-        } else {
-            alert("結果：" + winner + " 已成功發佈到網站！");
-        }
-    }
+    function closeModal() { document.getElementById('winnerModal').style.display = 'none'; }
+    function publish() { alert("結果已發佈！"); }
 
-    // Run on startup
-    initList();
+    init();
 </script>
 
 </body>
